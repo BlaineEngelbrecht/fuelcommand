@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FuelCommand 360</title>
+<meta name="claude:search" content="Demo fleet fuel management app for trucking companies with simulated data. Track trucks, budget and approve diesel, review alerts, reconcile litres and score drivers. Red, black and white design.">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#000000">
+<style>
+:root{--bg:#f4f4f4;--card:#fff;--ink:#0a0a0a;--mute:#5c5c5c;--line:#ddd;--red:#c8102e;--white:#fff;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#000;--card:#161616;--ink:#fff;--mute:#aaa;--line:#333;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#000;--card:#161616;--ink:#fff;--mute:#aaa;--line:#333;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header{background:#000;color:var(--white);border-bottom:5px solid var(--red);padding:14px 16px;display:flex;gap:12px;align-items:center}
+header img{width:48px;height:48px}h1{font-size:22px;margin:0;font-style:italic;font-weight:900}header select{margin:0 0 0 auto;width:auto;max-width:40%}
+main{max-width:900px;margin:auto;padding:14px}h2{font-size:18px;margin:0 0 8px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:4px;padding:8px 12px}
+button{cursor:pointer;font-weight:600}button.on{background:var(--red);border-color:var(--red);color:var(--white)}
+section{background:var(--card);border-top:3px solid var(--red);padding:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.big{font-size:28px;font-weight:900}label{display:block;font-size:13px;color:var(--mute)}input,select{width:100%;margin:2px 0 8px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line)}
+.red{color:var(--red);font-weight:700}svg{max-width:100%}
+</style></head><body>
+<header><img src="icon-192.png" alt="" onerror="this.hidden=true"><h1>FuelCommand 360</h1><select id="co" aria-label="Company"></select></header>
+<main><nav id="nav"></nav><div id="view"></div></main>
+<script>
+const seed={name:'Reshens (demo)',cur:'R',price:21,trucks:[
+['RT-001','Driver 001','Durban–Johannesburg',2.65,78],['RT-002','Driver 002','Durban–Cape Town',2.48,42],
+['RT-003','Driver 019','Johannesburg–Durban',1.94,26],['RT-004','Driver 012','Durban–Bloemfontein',2.72,64],
+['RT-005','Driver 024','Durban–Richards Bay',2.15,18]],reqs:[],outcome:'Open'};
+let db=[seed],c=0,tab='Dashboard';
+try{const s=JSON.parse(localStorage.getItem('fc360'));if(s&&s.length)db=s}catch(e){}
+const save=()=>{try{localStorage.setItem('fc360',JSON.stringify(db))}catch(e){}};
+const $=i=>document.getElementById(i),v=i=>$(i).value,n=i=>+v(i)||0,co=()=>db[c];
+const esc=s=>String(s).replace(/[&<>"]/g,x=>'&#'+x.charCodeAt(0)+';');
+const money=x=>esc(co().cur)+Math.round(x).toLocaleString();
+const box=(h,b)=>`<section><h2>${h}</h2>${b}</section>`;
+const table=(h,r)=>`<div class="scroll"><table><tr>${h.map(x=>`<th>${x}`).join('')}</tr>${r.map(a=>`<tr>${a.map(x=>`<td>${x}`).join('')}</tr>`).join('')}</table></div>`;
+const field=(id,l,val,t='number')=>`<label>${l}<input id="${id}" type="${t}" step="any" value="${val}"></label>`;
+const btn=(a,l,x='')=>`<button class="on" data-a="${a}" data-x="${x}">${l}</button>`;
+const status=t=>t[3]<2.2?'<span class="red">Check</span>':'Normal';
+const views={
+Dashboard(){const t=co().trucks,avg=t.reduce((s,x)=>s+x[3],0)/(t.length||1),spend=avg?t.length*7500/avg*co().price:0;
+return `<div class="grid">${box(`<span class="big">${t.length}</span>`,'trucks')}${box(`<span class="big">${money(spend)}</span>`,'est. monthly diesel at 7,500 km each')}${box(`<span class="big">${avg.toFixed(2)}</span>`,'average km per litre')}</div>`
++box('Performance',table(['Truck','Route','Tank','km/L','Status'],t.map(x=>[esc(x[0]),esc(x[2]),x[4]+'%',x[3],status(x)])))+btn('pdf','Download PDF report')+' '+btn('csv','Download for Excel')},
+Fleet(){return box('Fleet register',table(['Truck','Driver','Route'],co().trucks.map(x=>[esc(x[0]),esc(x[1]),esc(x[2])])))
++box('Add a truck',field('id','Truck number','','text')+field('dr','Driver','','text')+field('rt','Route','','text')+field('kl','km per litre',2.5)+btn('truck','Add truck'))},
+Map(){return box('Simulated GPS',co().trucks.map((x,i)=>`<p>${esc(x[0])}, ${esc(x[2])}<br><svg viewBox="0 0 300 20"><path d="M5 10H295" stroke="currentColor" stroke-width="3"/><circle cx="${40+i*53%230}" cy="10" r="8" fill="#c8102e"/></svg></p>`).join(''))},
+Trips(){return box('Trip fuel budget',field('km','Distance (km)',1140)+field('ef','km per litre',2.5)+field('rs','Reserve (%)',10)+field('tk','Fuel in tank (L)',150)+btn('calc','Calculate')+'<p class="big" id="out"></p>')},
+Fuel(){return box('Driver: request fuel',`<label>Truck<select id="rtk">${co().trucks.map(x=>`<option>${esc(x[0])}</option>`).join('')}</select></label>`+field('lt','Litres',250)+field('st','Station','Approved depot','text')+btn('req','Send request'))
++box('Controller: approvals',co().reqs.map((r,i)=>`<p>${esc(r.t)}: ${r.l} L at ${esc(r.s)}. <b>${r.st}</b> ${r.st==='Pending'?btn('ok','Approve',i)+' '+btn('no','Decline',i):''}</p>`).join('')||'No requests yet. Send one above.')},
+Alerts(){return co().name===seed.name?box('<span class="red">RT-005: 65 L drop while parked</span>',`Outcome: <b>${co().outcome}</b><p>${['Sensor fault','Legitimate use','Confirmed loss'].map(o=>btn('out',o,o)).join(' ')}</p>`):box('Alerts','No sensor data connected yet.')},
+Reconcile(){return box('Reconcile a trip (litres)',field('op','Opening',150)+field('bt','Bought',400)+field('cl','Closing',70)+field('us','Engine used',456)+btn('rec','Reconcile')+'<p class="big" id="out"></p>')},
+Drivers(){return box('Fuel efficiency ranking',table(['Driver','km/L'],[...co().trucks].sort((a,b)=>b[3]-a[3]).map(x=>[esc(x[1]),x[3]]))+'<p>Not yet adjusted for load or route.</p>')},
+Settings(){return box('Company settings',field('cu','Currency symbol',esc(co().cur),'text')+field('pr','Diesel price per litre',co().price)+btn('set','Save'))+box('Add a company',field('nm','Company name','','text')+btn('co','Add company'))}};
+const acts={
+truck(){if(!v('id')||n('kl')<=0)return alert_('Enter a truck number and km per litre.');co().trucks.push([v('id'),v('dr'),v('rt'),n('kl'),100])},
+calc(){$('out').textContent=n('ef')>0?'Approve '+Math.max(0,n('km')/n('ef')*(1+n('rs')/100)-n('tk')).toFixed(1)+' L':'Enter km per litre.';return 1},
+req(){if(n('lt')<=0||n('lt')>800)return alert_('Enter 1 to 800 litres.');co().reqs.push({t:v('rtk'),l:n('lt'),s:v('st'),st:'Pending'})},
+ok(i){co().reqs[i].st='Approved'},no(i){co().reqs[i].st='Declined'},out(o){co().outcome=o},
+rec(){const g=n('op')+n('bt')-n('cl')-n('us');$('out').innerHTML=g.toFixed(1)+' L unaccounted, '+money(g*co().price);return 1},
+set(){co().cur=v('cu');co().price=n('pr')},
+co(){if(!v('nm'))return alert_('Enter a company name.');db.push({name:v('nm'),cur:co().cur,price:co().price,trucks:[],reqs:[],outcome:'Open'});c=db.length-1},
+pdf(){const clean=x=>String(x).replace(/[–—]/g,'-').replace(/€/g,'EUR ').replace(/[^\x20-\x7e]/g,'?').replace(/[\\()]/g,'\\$&');
+const lines=['FuelCommand 360 - Fleet report',co().name,new Date().toISOString().slice(0,10),'Demo data, not verified.','',
+...co().trucks.flatMap(t=>[t[0]+'  |  '+t[1],'    '+t[2]+'  |  '+t[3]+' km/L  |  tank '+t[4]+'%'])];
+const pages=[];for(let i=0;i<lines.length;i+=44)pages.push(lines.slice(i,i+44));
+const o=['<</Type/Catalog/Pages 2 0 R>>','<</Type/Pages/Count '+pages.length+'/Kids['+pages.map((p,i)=>(4+i*2)+' 0 R').join(' ')+']>>','<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
+pages.forEach((p,i)=>{const body='0.78 0.06 0.18 rg 50 800 495 6 re f 0 g BT /F1 12 Tf 16 TL 50 775 Td '+p.map(l=>'('+clean(l)+') Tj T*').join(' ')+' ET';
+o.push('<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R>>>>/Contents '+(5+i*2)+' 0 R>>','<</Length '+body.length+'>>\nstream\n'+body+'\nendstream')});
+let out='%PDF-1.4\n';const at=o.map((x,i)=>{const p=out.length;out+=(i+1)+' 0 obj\n'+x+'\nendobj\n';return p});const xr=out.length;
+out+='xref\n0 '+(o.length+1)+'\n0000000000 65535 f \n'+at.map(p=>String(p).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<</Size '+(o.length+1)+'/Root 1 0 R>>\nstartxref\n'+xr+'\n%%EOF';
+give(out,'application/pdf','fuel-report.pdf');return 1},
+csv(){give('Truck,Driver,Route,km/L\n'+co().trucks.map(t=>t.slice(0,4).map(x=>'"'+String(x).replace(/"/g,'""').replace(/^[=+\-@]/,"'$&")+'"').join()).join('\n'),'text/csv','fuel-report.csv');return 1}};
+function give(data,type,name){const f=new File([data],name,{type});
+if(navigator.canShare&&navigator.canShare({files:[f]})&&matchMedia('(pointer:coarse)').matches){navigator.share({files:[f]}).catch(()=>{});return}
+const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click()}
+function alert_(m){let p=$('msg')||Object.assign(document.createElement('p'),{id:'msg',className:'red'});p.textContent=m;$('view').prepend(p);p.scrollIntoView();return 1}
+function draw(){$('co').innerHTML=db.map((x,i)=>`<option value="${i}" ${i===c?'selected':''}>${esc(x.name)}</option>`).join('');
+$('nav').innerHTML=Object.keys(views).map(t=>`<button data-t="${t}" class="${t===tab?'on':''}">${t}</button>`).join('');$('view').innerHTML=views[tab]()}
+document.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t)tab=b.dataset.t;else if(acts[b.dataset.a](b.dataset.x))return;save();draw()};
+$('co').onchange=e=>{c=+e.target.value;draw()};draw();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
