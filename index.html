@@ -1,4 +1,4 @@
-<!doctype html> 
+<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FuelCommand 360</title>
@@ -23,6 +23,7 @@ section{background:var(--card);border-top:3px solid var(--red);padding:14px;marg
 </style></head><body>
 <header><img src="icon-192.png" alt="" onerror="this.hidden=true"><h1>FuelCommand 360</h1><select id="co" aria-label="Company"></select></header>
 <main><nav id="nav"></nav><div id="view"></div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 const seed={name:'Reshens (demo)',cur:'R',price:21,trucks:[
 ['RT-001','Driver 001','Durban–Johannesburg',2.65,78],['RT-002','Driver 002','Durban–Cape Town',2.48,42],
@@ -42,7 +43,7 @@ const status=t=>t[3]<2.2?'<span class="red">Check</span>':'Normal';
 const views={
 Dashboard(){const t=co().trucks,avg=t.reduce((s,x)=>s+x[3],0)/(t.length||1),spend=avg?t.length*7500/avg*co().price:0;
 return `<div class="grid">${box(`<span class="big">${t.length}</span>`,'trucks')}${box(`<span class="big">${money(spend)}</span>`,'est. monthly diesel at 7,500 km each')}${box(`<span class="big">${avg.toFixed(2)}</span>`,'average km per litre')}</div>`
-+box('Performance',table(['Truck','Route','Tank','km/L','Status'],t.map(x=>[esc(x[0]),esc(x[2]),x[4]+'%',x[3],status(x)])))+btn('csv','Download report')},
++box('Performance',table(['Truck','Route','Tank','km/L','Status'],t.map(x=>[esc(x[0]),esc(x[2]),x[4]+'%',x[3],status(x)])))+btn('pdf','Download PDF')+' '+btn('csv','Download Excel')+'<p>Version 4</p>'},
 Fleet(){return box('Fleet register',table(['Truck','Driver','Route'],co().trucks.map(x=>[esc(x[0]),esc(x[1]),esc(x[2])])))
 +box('Add a truck',field('id','Truck number','','text')+field('dr','Driver','','text')+field('rt','Route','','text')+field('kl','km per litre',2.5)+btn('truck','Add truck'))},
 Map(){return box('Simulated GPS',co().trucks.map((x,i)=>`<p>${esc(x[0])}, ${esc(x[2])}<br><svg viewBox="0 0 300 20"><path d="M5 10H295" stroke="currentColor" stroke-width="3"/><circle cx="${40+i*53%230}" cy="10" r="8" fill="#c8102e"/></svg></p>`).join(''))},
@@ -61,8 +62,24 @@ ok(i){co().reqs[i].st='Approved'},no(i){co().reqs[i].st='Declined'},out(o){co().
 rec(){const g=n('op')+n('bt')-n('cl')-n('us');$('out').innerHTML=g.toFixed(1)+' L unaccounted, '+money(g*co().price);return 1},
 set(){co().cur=v('cu');co().price=n('pr')},
 co(){if(!v('nm'))return alert_('Enter a company name.');db.push({name:v('nm'),cur:co().cur,price:co().price,trucks:[],reqs:[],outcome:'Open'});c=db.length-1},
-csv(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['Truck,Driver,Route,km/L\n'+co().trucks.map(t=>t.slice(0,4).map(x=>'"'+String(x).replace(/"/g,'""').replace(/^[=+\-@]/,"'$&")+'"').join()).join('\n')],{type:'text/csv'}));a.download='fuel-report.csv';a.click();return 1}};
+pdf(){const clean=x=>String(x).replace(/[–—]/g,'-').replace(/€/g,'EUR ').replace(/[^\x20-\x7e]/g,'?').replace(/[\\()]/g,'\\$&');
+const lines=['FuelCommand 360 - Fleet report',co().name,new Date().toISOString().slice(0,10),'Demo data, not verified.','',
+...co().trucks.flatMap(t=>[t[0]+'  |  '+t[1],'    '+t[2]+'  |  '+t[3]+' km/L  |  tank '+t[4]+'%'])];
+const pages=[];for(let i=0;i<lines.length;i+=44)pages.push(lines.slice(i,i+44));
+const o=['<</Type/Catalog/Pages 2 0 R>>','<</Type/Pages/Count '+pages.length+'/Kids['+pages.map((p,i)=>(4+i*2)+' 0 R').join(' ')+']>>','<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
+pages.forEach((p,i)=>{const body='0.78 0.06 0.18 rg 50 800 495 6 re f 0 g BT /F1 12 Tf 16 TL 50 775 Td '+p.map(l=>'('+clean(l)+') Tj T*').join(' ')+' ET';
+o.push('<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R>>>>/Contents '+(5+i*2)+' 0 R>>','<</Length '+body.length+'>>\nstream\n'+body+'\nendstream')});
+let out='%PDF-1.4\n';const at=o.map((x,i)=>{const p=out.length;out+=(i+1)+' 0 obj\n'+x+'\nendobj\n';return p});const xr=out.length;
+out+='xref\n0 '+(o.length+1)+'\n0000000000 65535 f \n'+at.map(p=>String(p).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<</Size '+(o.length+1)+'/Root 1 0 R>>\nstartxref\n'+xr+'\n%%EOF';
+give(out,'application/pdf','fuel-report.pdf');return 1},
+csv(){if(!window.XLSX)return alert_('Excel tool did not load. Check your internet and reopen the app.');
+const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Truck','Driver','Route','km/L','Tank %'],...co().trucks]),'Fleet');
+give(XLSX.write(wb,{bookType:'xlsx',type:'array'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','fuel-report.xlsx');return 1}};
 function alert_(m){let p=$('msg')||Object.assign(document.createElement('p'),{id:'msg',className:'red'});p.textContent=m;$('view').prepend(p);p.scrollIntoView();return 1}
+function give(data,type,name){const f=new File([data],name,{type});
+const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const save=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
+if(ios&&navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(e=>{if(e.name!=='AbortError')save()});else save()}
 function draw(){$('co').innerHTML=db.map((x,i)=>`<option value="${i}" ${i===c?'selected':''}>${esc(x.name)}</option>`).join('');
 $('nav').innerHTML=Object.keys(views).map(t=>`<button data-t="${t}" class="${t===tab?'on':''}">${t}</button>`).join('');$('view').innerHTML=views[tab]()}
 document.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t)tab=b.dataset.t;else if(acts[b.dataset.a](b.dataset.x))return;save();draw()};
