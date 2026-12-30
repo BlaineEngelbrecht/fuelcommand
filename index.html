@@ -21,10 +21,16 @@ section{background:var(--card);border-top:3px solid var(--red);padding:14px;marg
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line)}
 .red{color:var(--red);font-weight:700}svg{max-width:100%}
 </style></head><body>
-<header><img src="icon-192.png" alt="" onerror="this.hidden=true"><h1>FuelCommand 360</h1><select id="co" aria-label="Company"></select></header>
-<main><nav id="nav"></nav><div id="view"></div></main>
+<header><img src="icon-192.png" alt="" onerror="this.hidden=true"><h1>FuelCommand 360</h1><select id="co" aria-label="Company"></select><button id="bye" type="button" hidden style="width:auto">Log out</button></header>
+<form id="login" style="max-width:360px;margin:24px auto;padding:0 14px"><section><h2>Log in</h2>
+<label>Email<input id="em" type="email" autocomplete="username" required></label>
+<label>Password<input id="pw" type="password" autocomplete="current-password" required></label>
+<button class="on">Log in</button><p class="red" id="le" aria-live="polite"></p></section></form>
+<main id="app" hidden><nav id="nav"></nav><div id="view"></div></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
+let role="";
 const seed={name:'Reshens (demo)',cur:'R',price:21,trucks:[
 ['RT-001','Driver 001','Durban–Johannesburg',2.65,78],['RT-002','Driver 002','Durban–Cape Town',2.48,42],
 ['RT-003','Driver 019','Johannesburg–Durban',1.94,26],['RT-004','Driver 012','Durban–Bloemfontein',2.72,64],
@@ -43,13 +49,13 @@ const status=t=>t[3]<2.2?'<span class="red">Check</span>':'Normal';
 const views={
 Dashboard(){const t=co().trucks,avg=t.reduce((s,x)=>s+x[3],0)/(t.length||1),spend=avg?t.length*7500/avg*co().price:0;
 return `<div class="grid">${box(`<span class="big">${t.length}</span>`,'trucks')}${box(`<span class="big">${money(spend)}</span>`,'est. monthly diesel at 7,500 km each')}${box(`<span class="big">${avg.toFixed(2)}</span>`,'average km per litre')}</div>`
-+box('Performance',table(['Truck','Route','Tank','km/L','Status'],t.map(x=>[esc(x[0]),esc(x[2]),x[4]+'%',x[3],status(x)])))+btn('pdf','Download PDF')+' '+btn('csv','Download Excel')+'<p>Version 4</p>'},
++box('Performance',table(['Truck','Route','Tank','km/L','Status'],t.map(x=>[esc(x[0]),esc(x[2]),x[4]+'%',x[3],status(x)])))+btn('pdf','Download PDF')+' '+btn('csv','Download Excel')+'<p>Version 5</p>'},
 Fleet(){return box('Fleet register',table(['Truck','Driver','Route'],co().trucks.map(x=>[esc(x[0]),esc(x[1]),esc(x[2])])))
 +box('Add a truck',field('id','Truck number','','text')+field('dr','Driver','','text')+field('rt','Route','','text')+field('kl','km per litre',2.5)+btn('truck','Add truck'))},
 Map(){return box('Simulated GPS',co().trucks.map((x,i)=>`<p>${esc(x[0])}, ${esc(x[2])}<br><svg viewBox="0 0 300 20"><path d="M5 10H295" stroke="currentColor" stroke-width="3"/><circle cx="${40+i*53%230}" cy="10" r="8" fill="#c8102e"/></svg></p>`).join(''))},
 Trips(){return box('Trip fuel budget',field('km','Distance (km)',1140)+field('ef','km per litre',2.5)+field('rs','Reserve (%)',10)+field('tk','Fuel in tank (L)',150)+btn('calc','Calculate')+'<p class="big" id="out"></p>')},
 Fuel(){return box('Driver: request fuel',`<label>Truck<select id="rtk">${co().trucks.map(x=>`<option>${esc(x[0])}</option>`).join('')}</select></label>`+field('lt','Litres',250)+field('st','Station','Approved depot','text')+btn('req','Send request'))
-+box('Controller: approvals',co().reqs.map((r,i)=>`<p>${esc(r.t)}: ${r.l} L at ${esc(r.s)}. <b>${r.st}</b> ${r.st==='Pending'?btn('ok','Approve',i)+' '+btn('no','Decline',i):''}</p>`).join('')||'No requests yet. Send one above.')},
++box(role==='driver'?'Requests':'Controller: approvals',co().reqs.map((r,i)=>`<p>${esc(r.t)}: ${r.l} L at ${esc(r.s)}. <b>${r.st}</b> ${r.st==='Pending'&&role!=='driver'?btn('ok','Approve',i)+' '+btn('no','Decline',i):''}</p>`).join('')||'No requests yet. Send one above.')},
 Alerts(){return co().name===seed.name?box('<span class="red">RT-005: 65 L drop while parked</span>',`Outcome: <b>${co().outcome}</b><p>${['Sensor fault','Legitimate use','Confirmed loss'].map(o=>btn('out',o,o)).join(' ')}</p>`):box('Alerts','No sensor data connected yet.')},
 Reconcile(){return box('Reconcile a trip (litres)',field('op','Opening',150)+field('bt','Bought',400)+field('cl','Closing',70)+field('us','Engine used',456)+btn('rec','Reconcile')+'<p class="big" id="out"></p>')},
 Drivers(){return box('Fuel efficiency ranking',table(['Driver','km/L'],[...co().trucks].sort((a,b)=>b[3]-a[3]).map(x=>[esc(x[1]),x[3]]))+'<p>Not yet adjusted for load or route.</p>')},
@@ -81,8 +87,18 @@ const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(/Macintosh/.test(naviga
 const save=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
 if(ios&&navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(e=>{if(e.name!=='AbortError')save()});else save()}
 function draw(){$('co').innerHTML=db.map((x,i)=>`<option value="${i}" ${i===c?'selected':''}>${esc(x.name)}</option>`).join('');
-$('nav').innerHTML=Object.keys(views).map(t=>`<button data-t="${t}" class="${t===tab?'on':''}">${t}</button>`).join('');$('view').innerHTML=views[tab]()}
-document.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t)tab=b.dataset.t;else if(acts[b.dataset.a](b.dataset.x))return;save();draw()};
+$('nav').innerHTML=(role==='driver'?['Fuel']:Object.keys(views)).map(t=>`<button data-t="${t}" class="${t===tab?'on':''}">${t}</button>`).join('');$('view').innerHTML=views[tab]()}
+document.onclick=e=>{const b=e.target.closest('button');if(!b||!(b.dataset.t||b.dataset.a))return;if(b.dataset.t)tab=b.dataset.t;else if(acts[b.dataset.a](b.dataset.x))return;save();draw()};
 $('co').onchange=e=>{c=+e.target.value;draw()};draw();
+const sb=window.supabase&&window.supabase.createClient('https://clfaxcpfboldynqftubk.supabase.co','sb_publishable__HGkUcNZ3Kl_5Nxb3jPPsg_sLt2Lffp');
+async function enter(){const {data:{session}}=await sb.auth.getSession();if(!session)return;
+const {data,error}=await sb.from('profiles').select('role').eq('id',session.user.id).single();
+if(error){$('le').textContent='Could not load your profile: '+error.message;await sb.auth.signOut();return}
+role=data.role;tab=role==='driver'?'Fuel':'Dashboard';$('login').hidden=true;$('app').hidden=false;$('bye').hidden=false;$('co').hidden=role==='driver';draw()}
+$('login').onsubmit=async e=>{e.preventDefault();if(!sb){$('le').textContent='Login did not load. Check your internet.';return}
+$('le').textContent='Logging in...';const {error}=await sb.auth.signInWithPassword({email:v('em').trim(),password:v('pw')});
+$('le').textContent=error?error.message:'';if(!error){$('pw').value='';enter()}};
+$('bye').onclick=async()=>{await sb.auth.signOut();location.reload()};
+if(sb)enter();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
