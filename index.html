@@ -50,7 +50,7 @@ const status=t=>t[3]<2.2?'<span class="red">Check</span>':'Normal';
 const views={
 Dashboard(){const t=co().trucks,avg=t.reduce((s,x)=>s+x[3],0)/(t.length||1),spend=avg?t.length*7500/avg*co().price:0;
 return `<div class="grid">${box(`<span class="big">${t.length}</span>`,'trucks')}${box(`<span class="big">${money(spend)}</span>`,'est. monthly diesel at 7,500 km each')}${box(`<span class="big">${avg.toFixed(2)}</span>`,'average km per litre')}</div>`
-+box('Performance',table(['Truck','Route','Tank','km/L','Status'],t.map(x=>[esc(x[0]),esc(x[2]),(x[4]==null?'-':x[4]+'%'),x[3],status(x)])))+btn('pdf','Download PDF')+' '+btn('csv','Download Excel')+'<p>Version 7</p>'},
++box('Performance',table(['Truck','Route','Tank','km/L','Status'],t.map(x=>[esc(x[0]),esc(x[2]),(x[4]==null?'-':x[4]+'%'),x[3],status(x)])))+btn('pdf','Download PDF')+' '+btn('csv','Download Excel')+'<p>Version 8</p>'},
 Fleet(){return box('Fleet register',table(['Truck','Driver','Route'],co().trucks.map(x=>[esc(x[0]),esc(x[1]),esc(x[2])])))
 +box('Add a truck',field('id','Truck number','','text')+field('dr','Driver','','text')+field('rt','Route','','text')+field('kl','km per litre',2.5)+btn('truck','Add truck'))},
 Map(){return box('Simulated GPS',co().trucks.map((x,i)=>`<p>${esc(x[0])}, ${esc(x[2])}<br><svg viewBox="0 0 300 20"><path d="M5 10H295" stroke="currentColor" stroke-width="3"/><circle cx="${40+i*53%230}" cy="10" r="8" fill="#c8102e"/></svg></p>`).join(''))},
@@ -100,7 +100,9 @@ sb.channel('fr').on('postgres_changes',{event:'*',schema:'public',table:'fuel_re
 $('login').onsubmit=async e=>{e.preventDefault();if(!sb){$('le').textContent='Login did not load. Check your internet.';return}
 $('le').textContent='Logging in...';const {error}=await sb.auth.signInWithPassword({email:v('em').trim(),password:v('pw')});
 $('le').textContent=error?error.message:'';if(!error){$('pw').value='';enter()}};
-$('bye').onclick=async()=>{await sb.auth.signOut();try{localStorage.removeItem('fc360')}catch(e){}location.reload()};
+$('bye').onclick=async()=>{try{await sb.auth.signOut({scope:'local'})}catch(e){}
+try{Object.keys(localStorage).filter(k=>k.startsWith('sb-')||k==='fc360').forEach(k=>localStorage.removeItem(k))}catch(e){}
+location.reload()};
 let cid,ids={},last='';
 async function load(){const [p,t,r]=await Promise.all([sb.from('companies').select('id,name').single(),
 sb.from('trucks').select('*').order('number'),sb.from('fuel_requests').select('*,trucks(number)').order('created_at')]);
