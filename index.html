@@ -20,6 +20,7 @@ section{background:var(--card);border-top:3px solid var(--red);padding:14px;marg
 .big{font-size:28px;font-weight:900}label{display:block;font-size:13px;color:var(--mute)}input,select{width:100%;margin:2px 0 8px}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line)}
 .red{color:var(--red);font-weight:700}svg{max-width:100%}
+header{flex-wrap:wrap;gap:8px}header img{width:40px;height:40px}header h1{font-size:18px}header select{min-width:0;margin:0;max-width:100%}#bye{margin-left:auto;flex:none;padding:6px 10px}input,select,button{font-size:16px}
 </style></head><body>
 <header><img src="icon-192.png" alt="" onerror="this.hidden=true"><h1>FuelCommand 360</h1><select id="co" aria-label="Company"></select><button id="bye" type="button" hidden style="width:auto">Log out</button></header>
 <form id="login" style="max-width:360px;margin:24px auto;padding:0 14px"><section><h2>Log in</h2>
@@ -49,7 +50,7 @@ const status=t=>t[3]<2.2?'<span class="red">Check</span>':'Normal';
 const views={
 Dashboard(){const t=co().trucks,avg=t.reduce((s,x)=>s+x[3],0)/(t.length||1),spend=avg?t.length*7500/avg*co().price:0;
 return `<div class="grid">${box(`<span class="big">${t.length}</span>`,'trucks')}${box(`<span class="big">${money(spend)}</span>`,'est. monthly diesel at 7,500 km each')}${box(`<span class="big">${avg.toFixed(2)}</span>`,'average km per litre')}</div>`
-+box('Performance',table(['Truck','Route','Tank','km/L','Status'],t.map(x=>[esc(x[0]),esc(x[2]),(x[4]==null?'-':x[4]+'%'),x[3],status(x)])))+btn('pdf','Download PDF')+' '+btn('csv','Download Excel')+'<p>Version 6</p>'},
++box('Performance',table(['Truck','Route','Tank','km/L','Status'],t.map(x=>[esc(x[0]),esc(x[2]),(x[4]==null?'-':x[4]+'%'),x[3],status(x)])))+btn('pdf','Download PDF')+' '+btn('csv','Download Excel')+'<p>Version 7</p>'},
 Fleet(){return box('Fleet register',table(['Truck','Driver','Route'],co().trucks.map(x=>[esc(x[0]),esc(x[1]),esc(x[2])])))
 +box('Add a truck',field('id','Truck number','','text')+field('dr','Driver','','text')+field('rt','Route','','text')+field('kl','km per litre',2.5)+btn('truck','Add truck'))},
 Map(){return box('Simulated GPS',co().trucks.map((x,i)=>`<p>${esc(x[0])}, ${esc(x[2])}<br><svg viewBox="0 0 300 20"><path d="M5 10H295" stroke="currentColor" stroke-width="3"/><circle cx="${40+i*53%230}" cy="10" r="8" fill="#c8102e"/></svg></p>`).join(''))},
