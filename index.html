@@ -50,7 +50,7 @@ const status=t=>t[3]<2.2?'<span class="red">Check</span>':'Normal';
 const views={
 Dashboard(){const t=co().trucks,avg=t.reduce((s,x)=>s+x[3],0)/(t.length||1),spend=avg?t.length*7500/avg*co().price:0;
 return `<div class="grid">${box(`<span class="big">${t.length}</span>`,'trucks')}${box(`<span class="big">${money(spend)}</span>`,'est. monthly diesel at 7,500 km each')}${box(`<span class="big">${avg.toFixed(2)}</span>`,'average km per litre')}</div>`
-+box('Performance',table(['Truck','Route','Tank','km/L','Status'],t.map(x=>[esc(x[0]),esc(x[2]),(x[4]==null?'-':x[4]+'%'),x[3],status(x)])))+btn('pdf','Download PDF')+' '+btn('csv','Download Excel')+'<p>Version 8</p>'},
++box('Performance',table(['Truck','Route','Tank','km/L','Status'],t.map(x=>[esc(x[0]),esc(x[2]),(x[4]==null?'-':x[4]+'%'),x[3],status(x)])))+btn('pdf','Download PDF')+' '+btn('csv','Download Excel')+'<p>Version 9</p>'},
 Fleet(){return box('Fleet register',table(['Truck','Driver','Route'],co().trucks.map(x=>[esc(x[0]),esc(x[1]),esc(x[2])])))
 +box('Add a truck',field('id','Truck number','','text')+field('dr','Driver','','text')+field('rt','Route','','text')+field('kl','km per litre',2.5)+btn('truck','Add truck'))},
 Map(){return box('Simulated GPS',co().trucks.map((x,i)=>`<p>${esc(x[0])}, ${esc(x[2])}<br><svg viewBox="0 0 300 20"><path d="M5 10H295" stroke="currentColor" stroke-width="3"/><circle cx="${40+i*53%230}" cy="10" r="8" fill="#c8102e"/></svg></p>`).join(''))},
@@ -118,6 +118,11 @@ truck(){if(!v('id')||n('kl')<=0)return alert_('Enter a truck number and km per l
 req(){if(n('lt')<=0||n('lt')>800)return alert_('Enter 1 to 800 litres.');return write(sb.from('fuel_requests').insert({company_id:cid,truck_id:ids[v('rtk')],litres:n('lt'),station:v('st')}),'Request sent.')},
 ok(i){return write(sb.from('fuel_requests').update({status:'Approved'}).eq('id',co().reqs[i].id),'Approved.')},
 no(i){return write(sb.from('fuel_requests').update({status:'Declined'}).eq('id',co().reqs[i].id),'Declined.')}});
+let answer='';
+views.AI=()=>box('Ask the assistant',field('q','Question','','text')+btn('ask','Ask')+`<p style="white-space:pre-wrap">${esc(answer)}</p>`);
+acts.ask=async()=>{const question=v('q').trim();if(!question)return;answer='Thinking...';draw();$('q').value=question;
+const {data,error}=await sb.functions.invoke('ask',{body:{question}});answer=error?'Could not reach the assistant: '+error.message:data.answer;
+if(tab==='AI'){draw();$('q').value=question}};
 if(sb)enter();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
