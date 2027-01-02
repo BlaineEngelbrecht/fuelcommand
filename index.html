@@ -27,6 +27,9 @@ header{flex-wrap:wrap;gap:8px}header img{width:40px;height:40px}header h1{font-s
 <label>Email<input id="em" type="email" autocomplete="username" required></label>
 <label>Password<input id="pw" type="password" autocomplete="current-password" required></label>
 <button class="on">Log in</button><p class="red" id="le" aria-live="polite"></p></section></form>
+<dialog id="stay" style="max-width:340px;border:0;border-top:5px solid var(--red);border-radius:8px;background:var(--card);color:var(--ink);padding:18px">
+<form method="dialog"><h2>Stay logged in?</h2><p>Would you like to stay logged in on this device until you log out manually? Your password is not stored by the app.</p>
+<p style="display:grid;gap:8px"><button value="yes" class="on">Yes, keep me logged in</button><button value="no">No</button><button value="never">No, and do not ask me again</button></p></form></dialog>
 <main id="app" hidden><nav id="nav"></nav><div id="view"></div></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
@@ -50,7 +53,7 @@ const status=t=>t[3]<2.2?'<span class="red">Check</span>':'Normal';
 const views={
 Dashboard(){const t=co().trucks,avg=t.reduce((s,x)=>s+x[3],0)/(t.length||1),spend=avg?t.length*7500/avg*co().price:0;
 return `<div class="grid">${box(`<span class="big">${t.length}</span>`,'trucks')}${box(`<span class="big">${money(spend)}</span>`,'est. monthly diesel at 7,500 km each')}${box(`<span class="big">${avg.toFixed(2)}</span>`,'average km per litre')}</div>`
-+box('Performance',table(['Truck','Route','Tank','km/L','Status'],t.map(x=>[esc(x[0]),esc(x[2]),(x[4]==null?'-':x[4]+'%'),x[3],status(x)])))+btn('pdf','Download PDF')+' '+btn('csv','Download Excel')+'<p>Version 9</p>'},
++box('Performance',table(['Truck','Route','Tank','km/L','Status'],t.map(x=>[esc(x[0]),esc(x[2]),(x[4]==null?'-':x[4]+'%'),x[3],status(x)])))+btn('pdf','Download PDF')+' '+btn('csv','Download Excel')+'<p>Version 10</p>'},
 Fleet(){return box('Fleet register',table(['Truck','Driver','Route'],co().trucks.map(x=>[esc(x[0]),esc(x[1]),esc(x[2])])))
 +box('Add a truck',field('id','Truck number','','text')+field('dr','Driver','','text')+field('rt','Route','','text')+field('kl','km per litre',2.5)+btn('truck','Add truck'))},
 Map(){return box('Simulated GPS',co().trucks.map((x,i)=>`<p>${esc(x[0])}, ${esc(x[2])}<br><svg viewBox="0 0 300 20"><path d="M5 10H295" stroke="currentColor" stroke-width="3"/><circle cx="${40+i*53%230}" cy="10" r="8" fill="#c8102e"/></svg></p>`).join(''))},
@@ -88,18 +91,23 @@ const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(/Macintosh/.test(naviga
 const save=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
 if(ios&&navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(e=>{if(e.name!=='AbortError')save()});else save()}
 function draw(){$('co').innerHTML=db.map((x,i)=>`<option value="${i}" ${i===c?'selected':''}>${esc(x.name)}</option>`).join('');
-$('nav').innerHTML=(role==='driver'?['Fuel']:Object.keys(views)).map(t=>`<button data-t="${t}" class="${t===tab?'on':''}">${t}</button>`).join('');$('view').innerHTML=views[tab]()}
+$('nav').innerHTML=(role==='driver'?['Fuel','Settings']:Object.keys(views)).map(t=>`<button data-t="${t}" class="${t===tab?'on':''}">${t}</button>`).join('');$('view').innerHTML=views[tab]()}
 document.onclick=e=>{const b=e.target.closest('button');if(!b||!(b.dataset.t||b.dataset.a))return;if(b.dataset.t)tab=b.dataset.t;else if(acts[b.dataset.a](b.dataset.x))return;save();draw()};
 $('co').onchange=e=>{c=+e.target.value;draw()};draw();
-const sb=window.supabase&&window.supabase.createClient('https://clfaxcpfboldynqftubk.supabase.co','sb_publishable__HGkUcNZ3Kl_5Nxb3jPPsg_sLt2Lffp');
+// Login is kept only until the app closes, unless the user chooses to stay logged in.
+const TOKEN='sb-clfaxcpfboldynqftubk-auth-token';
+const store={getItem:k=>sessionStorage.getItem(k)??localStorage.getItem(k),
+setItem:(k,x)=>(localStorage.getItem(k)!==null?localStorage:sessionStorage).setItem(k,x),
+removeItem:k=>{sessionStorage.removeItem(k);localStorage.removeItem(k)}};
+const sb=window.supabase&&window.supabase.createClient('https://clfaxcpfboldynqftubk.supabase.co','sb_publishable__HGkUcNZ3Kl_5Nxb3jPPsg_sLt2Lffp',{auth:{storage:store}});
 async function enter(){const {data:{session}}=await sb.auth.getSession();if(!session)return;
 const {data,error}=await sb.from('profiles').select('role').eq('id',session.user.id).single();
 if(error){$('le').textContent='Could not load your profile: '+error.message;await sb.auth.signOut();return}
-role=data.role;await load();
+uid=session.user.id;role=data.role;await load();
 sb.channel('fr').on('postgres_changes',{event:'*',schema:'public',table:'fuel_requests'},load).subscribe();setInterval(load,15000);tab=role==='driver'?'Fuel':'Dashboard';$('login').hidden=true;$('app').hidden=false;$('bye').hidden=false;$('co').hidden=role==='driver';draw()}
 $('login').onsubmit=async e=>{e.preventDefault();if(!sb){$('le').textContent='Login did not load. Check your internet.';return}
 $('le').textContent='Logging in...';const {error}=await sb.auth.signInWithPassword({email:v('em').trim(),password:v('pw')});
-$('le').textContent=error?error.message:'';if(!error){$('pw').value='';enter()}};
+$('le').textContent=error?error.message:'';if(!error){$('pw').value='';await enter();if(!$('app').hidden)askStay()}};
 $('bye').onclick=async()=>{try{await sb.auth.signOut({scope:'local'})}catch(e){}
 try{Object.keys(localStorage).filter(k=>k.startsWith('sb-')||k==='fc360').forEach(k=>localStorage.removeItem(k))}catch(e){}
 location.reload()};
@@ -123,6 +131,16 @@ views.AI=()=>box('Ask the assistant',field('q','Question','','text')+btn('ask','
 acts.ask=async()=>{const question=v('q').trim();if(!question)return;answer='Thinking...';draw();$('q').value=question;
 const {data,error}=await sb.functions.invoke('ask',{body:{question}});answer=error?'Could not reach the assistant: '+error.message:data.answer;
 if(tab==='AI'){draw();$('q').value=question}};
+let uid;
+const pref=()=>localStorage.getItem('fc-pref-'+uid);
+function keep(stay){const to=stay?localStorage:sessionStorage,from=stay?sessionStorage:localStorage,t=from.getItem(TOKEN);if(t){to.setItem(TOKEN,t);from.removeItem(TOKEN)}}
+function askStay(){if(pref()){keep(pref()==='stay');return}$('stay').returnValue='';$('stay').showModal()}
+$('stay').onclose=()=>{const a=$('stay').returnValue;keep(a==='yes');if(a==='never')localStorage.setItem('fc-pref-'+uid,'close');if(tab==='Settings')draw()};
+const settings=views.Settings;
+views.Settings=()=>{const stay=localStorage.getItem(TOKEN)!==null;
+const opt=(x,l,on)=>`<p><button data-a="stay" data-x="${x}" class="${on?'on':''}" aria-pressed="${on}">${l}</button></p>`;
+return (role==='driver'?'':settings())+box('Login preference',opt('stay','Keep me logged in until I log out',stay)+opt('close','Log me out when the app closes',!stay))};
+acts.stay=x=>{localStorage.setItem('fc-pref-'+uid,x);keep(x==='stay')};
 if(sb)enter();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
